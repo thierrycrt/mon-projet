@@ -64,6 +64,7 @@ import shap
 retenu = creer_xgboost(**REGLAGES["xgb simple/lent"]).fit(X[~test], y[~test])
 X_test_prep = pd.DataFrame(retenu[:-1].transform(X[test]),                     # les colonnes vues par le modèle
                            columns=retenu[:-1].get_feature_names_out(), index=X[test].index)
+
 explications = shap.TreeExplainer(retenu[-1])(X_test_prep)
 
 os.makedirs("figures", exist_ok=True)
@@ -75,8 +76,20 @@ importance = pd.Series(abs(explications.values).mean(axis=0), index=X_test_prep.
 print((importance / importance.sum() * 100).round(0).sort_values(ascending=False).head(3))
 
 ligne = data[test & (data["site"] == "Montreuil") & (data["categorie"] == "Textile")].index[0]
-k = list(X_test_prep.index).index(ligne)                                      # lecture locale : une prédiction
+k = list(X_test_prep.index).index(ligne)
+print(k)                                      # lecture locale : une prédiction
 print(f"Montreuil × Textile, semaine 8 : prédit {retenu.predict(X.loc[[ligne]])[0]:.0f} kg (réel {y[ligne]:.0f})")
 print(f"  point de départ (moyenne apprise) : {explications.base_values[k]:.0f} kg")
 for variable, contribution in pd.Series(explications.values[k], index=X_test_prep.columns).sort_values(key=abs, ascending=False).head(2).items():
     print(f"  {variable} = {X_test_prep.loc[ligne, variable]:.0f} -> {contribution:+.0f} kg")
+
+
+# Montreuil × Textile, semaine 8 : prédit 653 kg (réel 635)
+# point de départ (moyenne apprise) : 127 kg
+# lag1 : s7 = 575 -> s8 = +507 kg (507 due a l'aprentissage d'arbre)
+# shap ajoute toute les contributions a la  prédiction finale
+#   653 kg : la prédiction pour Montreuil × Textile, soit 127 + 507 + 15 + 4. 
+# mean3 = 600 -> +15 kg
+# 
+# moyenne mean3 600 + 15 kg
+# mean3  proche du reel : 615 pour  635 reel
